@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Solar Pro Investment Calculator</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 800px; margin: auto; padding: 20px; background: #edf4fa; color: #333; }
+        .box { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,.1); }
+        h2 { color: #0a67c1; text-align: center; margin-top: 0; }
+        input, select { width: 100%; padding: 12px; margin-top: 8px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        label { display: block; margin-top: 15px; font-weight: 600; color: #555; }
+        button { width: 100%; margin-top: 25px; padding: 15px; background: #0a67c1; color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #0854a0; }
+        .result { margin-top: 25px; background: #f0f7ff; padding: 20px; border-radius: 12px; border-left: 5px solid #0a67c1; }
+        .result div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dotted #ccc; }
+        .result b { color: #d32f2f; }
+        .hidden { display: none; }
+        .contact-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 25px; }
+        .contact { display: flex; align-items: center; justify-content: center; padding: 14px; border-radius: 10px; text-decoration: none; font-weight: bold; color: white; text-align: center; }
+        .btn-tel { background: #18a957; }
+        .btn-zalo { background: #0068ff; }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h2>⚡ Solar Hybrid Calculator</h2>
+
+    <label>Loại khách hàng</label>
+    <select id="type" onchange="toggleMode()">
+        <option value="res">Hộ gia đình (Bậc thang)</option>
+        <option value="biz">Kinh doanh (3 giá)</option>
+    </select>
+
+    <div id="resBlock">
+        <label>Điện tiêu thụ trung bình (kWh/tháng)</label>
+        <input type="number" id="reskwh" value="1800">
+    </div>
+
+    <div id="bizBlock" class="hidden">
+        <label>kWh Giờ cao điểm</label>
+        <input type="number" id="peak" value="500">
+        <label>kWh Giờ bình thường</label>
+        <input type="number" id="normal" value="1000">
+        <label>kWh Giờ thấp điểm</label>
+        <input type="number" id="offpeak" value="500">
+    </div>
+
+    <label>Suất đầu tư Hybrid (VNĐ/kWp)</label>
+    <input type="number" id="kwcost_input" value="10000000">
+
+    <label>Tỷ lệ tự dùng (%) - Ước tính</label>
+    <input type="number" id="selfuse_input" value="80">
+
+    <label>Dung lượng Pin lưu trữ (kWh)</label>
+    <select id="battery_select">
+        <option value="5">5 kWh</option>
+        <option value="10">10 kWh</option>
+        <option value="15">15 kWh</option>
+        <option value="20" selected>20 kWh</option>
+        <option value="30">30 kWh</option>
+    </select>
+
+    <button onclick="calc()">TÍNH TOÁN NGAY</button>
+
+    <div class="result">
+        <div>Tiền điện hiện tại: <b id="res_bill">0 đ</b></div>
+        <div>Công suất đề xuất: <b id="res_kwp">0 kWp</b></div>
+        <div>Tổng mức đầu tư: <b id="res_total">0 đ</b></div>
+        <div>Thời gian hoàn vốn: <b id="res_payback">0 năm</b></div>
+        <div>Tỷ suất IRR: <b id="res_irr">0 %</b></div>
+        <div>NPV (Sau 25 năm): <b id="res_npv">0 đ</b></div>
+        <div>Hiệu suất năm thứ 25: <b id="res_degrade">0 %</b></div>
+    </div>
+
+    <div class="contact-group">
+        <a class="contact btn-tel" href="tel:0838933638">📞 Gọi tư vấn</a>
+        <a class="contact btn-zalo" href="https://zalo.me/0838933638" target="_blank">💬 Chat Zalo</a>
+    </div>
+</div>
+
+<script>
+function vnd(x) {
+    return Math.round(x).toLocaleString("vi-VN") + " đ";
+}
+
+function toggleMode() {
+    let t = document.getElementById("type").value;
+    document.getElementById("resBlock").classList.toggle("hidden", t !== "res");
+    document.getElementById("bizBlock").classList.toggle("hidden", t !== "biz");
+}
+
+function residentialBill(kwh) {
+    let tiers = [1893, 1956, 2271, 2860, 3197, 3302];
+    let use = [50, 50, 100, 100, 100, 999999];
+    let cost = 0;
+    for (let i = 0; i < tiers.length; i++) {
+        let take = Math.min(kwh, use[i]);
+        cost += take * tiers[i];
+        kwh -= take;
+        if (kwh <= 0) break;
+    }
+    return cost * 1.08; // Cộng 8% VAT
+}
+
+function businessBill() {
+    let peak = parseFloat(document.getElementById("peak").value) || 0;
+    let normal = parseFloat(document.getElementById("normal").value) || 0;
+    let off = parseFloat(document.getElementById("offpeak").value) || 0;
+    return (peak * 3170 + normal * 1860 + off * 1200) * 1.08;
+}
+
+function calc() {
+    let type = document.getElementById("type").value;
+    let totalKwh = 0;
+    let monthlyBill = 0;
+
+    if (type == "res") {
+        totalKwh = parseFloat(document.getElementById("reskwh").value) || 0;
+        monthlyBill = residentialBill(totalKwh);
+    } else {
+        let p = parseFloat(document.getElementById("peak").value) || 0;
+        let n = parseFloat(document.getElementById("normal").value) || 0;
+        let o = parseFloat(document.getElementById("offpeak").value) || 0;
+        totalKwh = p + n + o;
+        monthlyBill = businessBill();
+    }
+
+    let kwpPrice = parseFloat(document.getElementById("kwcost_input").value) || 0;
+    let selfUseRate = parseFloat(document.getElementById("selfuse_input").value) / 100 || 0;
+    let batteryCap = parseFloat(document.getElementById("battery_select").value) || 0;
+
+    // Tính toán chuyên sâu
+    let kwp = totalKwh / 125; // Ước tính trung bình 1kWp tạo ra 125kWh/tháng
+    let totalInvest = (kwp * kwpPrice) + (batteryCap * 7000000); // 7tr là giá pin lưu trữ/kWh
+    let annualSaving = monthlyBill * selfUseRate * 12;
+    
+    let paybackY = annualSaving > 0 ? (totalInvest / annualSaving) : 0;
+    let irrVal = totalInvest > 0 ? ((annualSaving / totalInvest) * 100).toFixed(1) : 0;
+    
+    // Tính NPV (Chiết khấu 8%)
+    let npvVal = 0;
+    for(let y=1; y<=25; y++) {
+        npvVal += annualSaving / Math.pow(1.08, y);
+    }
+
+    // Hiển thị ra màn hình
+    document.getElementById("res_bill").innerText = vnd(monthlyBill);
+    document.getElementById("res_kwp").innerText = kwp.toFixed(2) + " kWp";
+    document.getElementById("res_total").innerText = vnd(totalInvest);
+    document.getElementById("res_payback").innerText = paybackY > 0 ? paybackY.toFixed(1) + " năm" : "---";
+    document.getElementById("res_irr").innerText = irrVal + " %";
+    document.getElementById("res_npv").innerText = vnd(npvVal - totalInvest);
+    document.getElementById("res_degrade").innerText = (100 - (0.55 * 25)).toFixed(1) + "%";
+}
+
+// Tự động tính khi vừa mở trang
+window.onload = calc;
+</script>
+
+</body>
+</html>
